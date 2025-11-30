@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, PauseCircle, PlayCircle } from "lucide-react";
 
+const API_BASE = import.meta.env.VITE_API_BASE || "http://127.0.0.1:3000";
+
 const RealtimeDetection = ({ onFrame }) => {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
@@ -41,14 +43,64 @@ const RealtimeDetection = ({ onFrame }) => {
 
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-      // 🔍 Panggil fungsi deteksi (diproses developer)
+      // Kirim permintaan deteksi tiap N frame (misal tiap ~500ms) menggunakan webcam server-side
+      // Di masa depan bisa kirim frame ini (canvas) ke backend via POST base64.
       if (onFrame) onFrame(ctx, canvas);
 
       animationFrame = requestAnimationFrame(renderFrame);
     };
 
-    if (running) renderFrame();
+    if (running) {
+      renderFrame();
+      const interval = setInterval(async () => {
+        try {
+          const res = await fetch(`${API_BASE}/api/detect`);
+          const data = await res.json();
+          if (data.success && canvasRef.current) {
+            const canvas = canvasRef.current;
+            const ctx = canvas.getContext("2d");
+            const video = videoRef.current;
 
+            // Redraw base frame
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // Blur each detection region
+            if (Array.isArray(data.detections)) {
+              data.detections.forEach((det) => {
+                const [x1, y1, x2, y2] = det.bbox;
+                const w = Math.max(0, x2 - x1);
+                const h = Math.max(0, y2 - y1);
+                if (w > 0 && h > 0) {
+                  ctx.save();
+                  ctx.beginPath();
+                  ctx.rect(x1, y1, w, h);
+                  ctx.clip();
+                  ctx.filter = "blur(14px)";
+                  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                  ctx.filter = "none";
+                  ctx.restore();
+
+                  // Optional: outline box
+                  ctx.strokeStyle = "rgba(0,255,136,0.8)";
+                  ctx.lineWidth = 2;
+                  ctx.strokeRect(x1, y1, w, h);
+                }
+              });
+            }
+
+            // HUD: face count
+            ctx.font = "14px Arial";
+            ctx.fillStyle = "rgba(0,0,0,0.4)";
+            ctx.fillRect(0,0,160,30);
+            ctx.fillStyle = "#00ff88";
+            ctx.fillText(`Faces: ${data.num_faces ?? (data.detections?.length || 0)}`, 10, 20);
+          }
+        } catch (e) {
+          // ignore for now
+        }
+      }, 500);
+      return () => { cancelAnimationFrame(animationFrame); clearInterval(interval); };
+    }
     return () => cancelAnimationFrame(animationFrame);
   }, [running, onFrame]);
 

@@ -86,7 +86,6 @@ function App() {
               blurIntensity={blurIntensity}
               onBlurChange={setBlurIntensity}
               threadCount={threadCount}
-              onThreadChange={setThreadCount}
             />
 
             <ProcessStats stats={stats} />
