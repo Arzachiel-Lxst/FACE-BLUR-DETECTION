@@ -6,7 +6,6 @@ import Container from "./components/layout/Container";
 
 import ImageUpload from "./components/upload/ImageUpload";
 import ImagePreview from "./components/upload/ImagePreview";
-import RealtimeDetection from "./components/upload/RealtimeDetection";
 import DownloadResult from "./components/upload/DownloadResult";
 
 import ProcessSettings from "./components/processing/ProcessSettings";
@@ -72,7 +71,6 @@ function App() {
 
               {uploadedImage && (
                 <div className="mt-10 space-y-8">
-                  <RealtimeDetection onFrame={() => {}} />
                   <DownloadResult imageUrl={processedImage} />
                 </div>
               )}
